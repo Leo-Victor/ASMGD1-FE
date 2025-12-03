@@ -1,3 +1,34 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { useAuth } from '../stores/auth'; // Import store để đăng nhập ngay sau khi đăng ký
+
+const router = useRouter();
+const { login } = useAuth(); // Lấy hàm login từ store
+
+// Thêm thuộc tính 'role' vào đối tượng user, mặc định là 'user'
+const user = ref({
+  name: '',
+  email: '',
+  password: '',
+  role: 'user' 
+});
+
+const handleRegister = () => {
+  // Giả lập đăng ký thành công
+  console.log('Đăng ký với thông tin:', user.value);
+
+  // ⭐ GỌI HÀM LOGIN ĐỂ ĐĂNG NHẬP LUÔN VỚI ROLE ĐÃ CHỌN ⭐
+  // login(email, name, role)
+  login(user.value.email, user.value.name, user.value.role);
+
+  alert(`Đăng ký thành công! Chào mừng ${user.value.role === 'admin' ? 'Quản Trị Viên' : 'Thành viên'} ${user.value.name}`);
+  
+  // Chuyển hướng về trang chủ
+  router.push({ name: 'Home' });
+};
+</script>
+
 <template>
   <div class="row justify-content-center">
     <div class="col-md-6 col-lg-5">
@@ -7,39 +38,32 @@
         <form @submit.prevent="handleRegister">
           
           <div class="mb-3">
-            <label for="name" class="form-label">Tên người dùng</label>
-            <input 
-              type="text" 
-              class="form-control" 
-              id="name" 
-              v-model="user.name"
-              required
-            >
+            <label class="form-label">Tên người dùng</label>
+            <input type="text" class="form-control" v-model="user.name" required placeholder="Nhập tên của bạn">
           </div>
 
           <div class="mb-3">
-            <label for="email" class="form-label">Email</label>
-            <input 
-              type="email" 
-              class="form-control" 
-              id="email" 
-              v-model="user.email"
-              required
-            >
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" v-model="user.email" required placeholder="name@example.com">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Mật khẩu</label>
+            <input type="password" class="form-control" v-model="user.password" required placeholder="******">
           </div>
 
           <div class="mb-4">
-            <label for="password" class="form-label">Mật khẩu</label>
-            <input 
-              type="password" 
-              class="form-control" 
-              id="password" 
-              v-model="user.password"
-              required
-            >
+            <label class="form-label">Vai trò đăng ký</label>
+            <select class="form-select" v-model="user.role">
+              <option value="user">Người dùng (User)</option>
+              <option value="admin">Quản trị viên (Admin)</option>
+            </select>
+            <div class="form-text text-muted">
+              *Chọn "Quản trị viên" để test chức năng duyệt/xóa bài.
+            </div>
           </div>
 
-          <button type="submit" class="btn btn-primary w-100">Đăng Ký</button>
+          <button type="submit" class="btn btn-primary w-100">Đăng Ký Ngay</button>
 
           <p class="text-center mt-3">
             Đã có tài khoản? 
@@ -51,46 +75,3 @@
     </div>
   </div>
 </template>
-
-<script>
-import { ref } from 'vue';
-
-export default {
-  name: 'Register',
-  setup() {
-    // ⭐ YÊU CẦU Y2.1: Sử dụng Data Binding và Reactivity (v-model) ⭐
-    // ref() tạo ra một biến reactive để lưu trữ dữ liệu form
-    const user = ref({
-      name: '',
-      email: '',
-      password: '',
-    });
-
-    // Hàm xử lý sự kiện khi submit form (Event Handling)
-    const handleRegister = () => {
-      // In ra dữ liệu để kiểm tra (tạm thời)
-      console.log('Đăng ký với thông tin:', user.value);
-
-      // TODO: Thêm logic gọi API đăng ký tại đây (Phần Authentication cơ bản trong Y2)
-      alert(`Đăng ký thành công (Giả lập). Tên: ${user.value.name}, Email: ${user.value.email}`);
-      
-      // Reset form sau khi đăng ký
-      user.value.name = '';
-      user.value.email = '';
-      user.value.password = '';
-    };
-
-    return {
-      user,
-      handleRegister,
-    };
-  },
-}
-</script>
-
-<style scoped>
-/* Có thể tùy chỉnh thêm style nếu cần */
-.card-title {
-  font-weight: 600;
-}
-</style>

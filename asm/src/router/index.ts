@@ -1,21 +1,19 @@
 // File: src/router/index.ts
-// File: src/router/index.ts
 
-import { createRouter, createWebHistory } from 'vue-router' // Chỉ import các giá trị (functions)
-import type { RouteRecordRaw } from 'vue-router'             // ⭐ Dùng 'import type' cho kiểu dữ liệu ⭐
+import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteRecordRaw } from 'vue-router'
+import { useAuth } from '../stores/auth'
 
-// ⭐ 1. IMPORT CÁC VIEW COMPONENT THEO YÊU CẦU ASSIGNMENT ⭐
-// Dựa trên cấu trúc thư mục của bạn:
-import HomeView from '../views/Home.vue' 
-import LoginView from '../views/Login.vue'         // Trang Đăng nhập
-import RegisterView from '../views/Register.vue'   // Trang Đăng ký
-import NewPostView from '../views/NewPost.vue'     // Trang Đăng bài viết
-import ProfileView from '../views/Profile.vue'     // Trang Thông tin cá nhân
-import PostDetailView from '../views/PostDetail.vue' // Trang Chi tiết bài viết/Bình luận
+// 1. IMPORT CÁC VIEW COMPONENT
+import HomeView from '../views/Home.vue'
+import LoginView from '../views/Login.vue'
+import RegisterView from '../views/Register.vue'
+import NewPostView from '../views/NewPost.vue'
+import ProfileView from '../views/Profile.vue'
+import PostDetailView from '../views/PostDetail.vue'
+// ⭐ MỚI: Import trang duyệt bài ⭐
+import AdminApproveView from '../views/AdminApprove.vue'
 
-// Loại bỏ các import không cần thiết (ví dụ: AboutView) nếu bạn không dùng chúng.
-
-// Khai báo kiểu cho routes trong TypeScript
 const routes: Array<RouteRecordRaw> = [
   {
     path: '/',
@@ -36,68 +34,68 @@ const routes: Array<RouteRecordRaw> = [
     path: '/new-post',
     name: 'NewPost',
     component: NewPostView,
-    // meta: { requiresAuth: true } // Sẽ được dùng trong Y2 để bảo vệ route
+    meta: { requiresAuth: true }
   },
   {
     path: '/profile',
     name: 'Profile',
     component: ProfileView,
-    // meta: { requiresAuth: true }
+    meta: { requiresAuth: true }
   },
   {
     path: '/post/:id', 
     name: 'PostDetail',
     component: PostDetailView
   },
-  // Thêm route bắt lỗi 404 (Không tìm thấy trang)
+  
+  // ⭐ MỚI: ROUTE DÀNH RIÊNG CHO ADMIN ⭐
+  {
+    path: '/admin-approve',
+    name: 'AdminApprove',
+    component: AdminApproveView,
+    // requiresAdmin: true -> Đánh dấu chỉ Admin mới vào được
+    meta: { requiresAuth: true, requiresAdmin: true } 
+  },
+
+  // Route bắt lỗi 404 (Luôn để cuối cùng)
   { 
     path: '/:pathMatch(.*)*', 
     name: 'NotFound', 
-    redirect: '/' // Chuyển hướng về trang chủ
-  },
-
-  {
-    path: '/new-post',
-    name: 'NewPost',
-    component: NewPostView,
-    meta: { requiresAuth: true } // ⭐ YÊU CẦU BẢO VỆ ⭐
-  },
-  {
-    path: '/profile',
-    name: 'Profile',
-    component: ProfileView,
-    meta: { requiresAuth: true } // ⭐ YÊU CẦU BẢO VỆ ⭐
+    redirect: '/' 
   },
 ]
 
-
-
-// 2. Tạo Router Instance
 const router = createRouter({
   history: createWebHistory(import.meta.env.VITE_BASE_URL),
   routes
 })
 
-// Hàm giả lập kiểm tra trạng thái đăng nhập (Giả lập)
-const isAuthenticated = () => {
-    // Trong thực tế: kiểm tra localStorage/sessionStorage/Vuex state xem có token không
-    // Ví dụ: return localStorage.getItem('authToken') !== null;
-    return false; // Giả lập là người dùng chưa đăng nhập
-}
-
-
+// ⭐ LOGIC BẢO VỆ ROUTE (CẬP NHẬT PHÂN QUYỀN) ⭐
 router.beforeEach((to, from, next) => {
-  // Kiểm tra xem route hiện tại có yêu cầu xác thực không
-  if (to.meta.requiresAuth && !isAuthenticated()) {
+  // Lấy cả trạng thái đăng nhập VÀ quyền hạn (role)
+  const { isAuthenticated, userRole } = useAuth(); 
 
-    // Nếu yêu cầu xác thực VÀ người dùng CHƯA đăng nhập
-    console.log('Truy cập bị từ chối. Cần đăng nhập.');
-
-    // Chuyển hướng người dùng đến trang Đăng nhập
+  // 1. Kiểm tra Đăng nhập chung
+  if (to.meta.requiresAuth && !isAuthenticated.value) {
+    console.log('Chưa đăng nhập -> Chuyển về Login');
     next({ name: 'Login' });
-  } else {
-    // Nếu không yêu cầu xác thực HOẶC người dùng đã đăng nhập
-    next(); // Cho phép chuyển đến trang đó
+  }
+  
+  // 2. ⭐ MỚI: Kiểm tra quyền ADMIN ⭐
+  // Nếu route yêu cầu Admin MÀ userRole không phải là 'admin'
+  else if (to.meta.requiresAdmin && userRole.value !== 'admin') {
+    alert('⛔ Bạn không có quyền truy cập trang Quản Trị!');
+    next({ name: 'Home' }); // Đá về trang chủ
+  }
+
+  // 3. Chặn người đã đăng nhập quay lại trang Login/Register
+  else if ((to.name === 'Login' || to.name === 'Register') && isAuthenticated.value) {
+    next({ name: 'Home' });
+  }
+  
+  // 4. Cho phép đi tiếp
+  else {
+    next();
   }
 });
 

@@ -1,102 +1,211 @@
-<template>
-  <div class="row justify-content-center">
-    <div class="col-md-8">
-      <div class="card shadow-lg p-4 mt-4">
-        <h3 class="card-title text-center text-info mb-4">✍️ Đăng Bài Viết Mới</h3>
+<script setup lang="ts">
+import { ref, onMounted, computed } from 'vue';
+import { useAuth } from '../stores/auth';
+
+const { userName, userRole } = useAuth(); // Lấy thêm userRole
+
+// --- KHAI BÁO BIẾN ---
+const posts = ref<any[]>([]);
+const isEditing = ref(false);
+const editingId = ref<number | null>(null);
+
+const postForm = ref({
+  title: '',
+  content: '',
+  image: 'https://via.placeholder.com/400x200?text=No+Image'
+});
+
+// --- LOAD DỮ LIỆU ---
+const loadPosts = () => {
+  const saved = localStorage.getItem('posts');
+  if (saved) posts.value = JSON.parse(saved);
+};
+
+onMounted(() => {
+  loadPosts();
+});
+
+// Lọc bài viết của người đang đăng nhập
+const myPosts = computed(() => {
+  return posts.value.filter(p => p.author === userName.value);
+});
+
+const handleImageUpload = (event: any) => {
+  const file = event.target.files[0];
+  if (file) postForm.value.image = URL.createObjectURL(file);
+};
+
+// --- XỬ LÝ ĐĂNG BÀI / CẬP NHẬT ---
+const submitModel = () => {
+  if (!postForm.value.title || !postForm.value.content) {
+    alert('Vui lòng nhập tiêu đề và nội dung!');
+    return;
+  }
+
+  // Xác định trạng thái mới:
+  // - Nếu là Admin sửa: Luôn là 'approved'
+  // - Nếu là User sửa: Phải quay về 'pending' (Chờ duyệt lại)
+  const newStatus = userRole.value === 'admin' ? 'approved' : 'pending';
+
+  if (isEditing.value && editingId.value !== null) {
+    // --- TRƯỜNG HỢP SỬA (UPDATE) ---
+    const index = posts.value.findIndex(p => p.id === editingId.value);
+    if (index !== -1) {
+      posts.value[index] = {
+        ...posts.value[index], // Giữ lại ID, ngày tháng cũ
+        title: postForm.value.title,
+        content: postForm.value.content,
+        summary: postForm.value.content.substring(0, 100) + '...',
+        image: postForm.value.image,
         
-        <form @submit.prevent="submitPost">
-          
-          <div class="mb-3">
-            <label for="title" class="form-label">Tiêu đề bài viết</label>
-            <input 
-              type="text" 
-              class="form-control" 
-              id="title" 
-              v-model="post.title"
-              required
-            >
-          </div>
+        // ⭐ CẬP NHẬT TRẠNG THÁI MỚI ⭐
+        status: newStatus 
+      };
 
-          <div class="mb-3">
-            <label for="content" class="form-label">Nội dung</label>
-            <textarea 
-              class="form-control" 
-              id="content" 
-              rows="8" 
-              v-model="post.content"
-              required
-            ></textarea>
-          </div>
+      if (newStatus === 'pending') {
+        alert('Cập nhật thành công! Bài viết cần chờ Admin duyệt lại.');
+      } else {
+        alert('Cập nhật bài viết thành công!');
+      }
+    }
+  } else {
+    // --- TRƯỜNG HỢP THÊM MỚI (CREATE) ---
+    // (Giữ nguyên code cũ phần này)
+    const newPost = {
+      id: Date.now(),
+      title: postForm.value.title,
+      content: postForm.value.content,
+      summary: postForm.value.content.substring(0, 100) + '...',
+      image: postForm.value.image,
+      author: userName.value,
+      date: new Date().toISOString().split('T')[0],
+      status: newStatus // Dùng luôn biến newStatus đã tính ở trên
+    };
+    posts.value.unshift(newPost);
+    
+    if (newStatus === 'pending') {
+      alert('Đăng bài thành công! Bài viết đang chờ Admin duyệt.');
+    } else {
+      alert('Đăng bài thành công (Đã duyệt tự động).');
+    }
+  }
 
-          <div class="mb-4">
-            <label for="image" class="form-label">Hình ảnh minh họa</label>
-            <input 
-              type="file" 
-              class="form-control" 
-              id="image" 
-              @change="handleImageUpload"
-            >
-            <small class="form-text text-muted">Tùy chọn: Chọn một hình ảnh cho bài viết.</small>
-          </div>
+  saveToLocalStorage();
+  resetForm();
+};
 
-          <button type="submit" class="btn btn-info w-100 text-white">Đăng Bài</button>
-          
-        </form>
+const deletePost = (id: number) => {
+  if (confirm('Bạn muốn xóa bài viết này?')) {
+    posts.value = posts.value.filter(p => p.id !== id);
+    saveToLocalStorage();
+  }
+};
+
+const editPost = (post: any) => {
+  isEditing.value = true;
+  editingId.value = post.id;
+  postForm.value = {
+    title: post.title,
+    content: post.content,
+    image: post.image
+  };
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const saveToLocalStorage = () => {
+  localStorage.setItem('posts', JSON.stringify(posts.value));
+};
+
+const resetForm = () => {
+  isEditing.value = false;
+  editingId.value = null;
+  postForm.value = {
+    title: '',
+    content: '',
+    image: 'https://via.placeholder.com/400x200?text=No+Image'
+  };
+};
+</script>
+
+<template>
+  <div class="row g-4">
+    <div class="col-md-4">
+      <div class="card shadow-sm">
+        <div class="card-header text-white" :class="isEditing ? 'bg-warning' : 'bg-primary'">
+          <h5 class="mb-0">{{ isEditing ? '✏️ Cập Nhật' : '📝 Đăng Bài Mới' }}</h5>
+        </div>
+        <div class="card-body">
+          <form @submit.prevent="submitModel">
+            <div class="mb-3">
+              <label class="form-label fw-bold">Tiêu đề</label>
+              <input type="text" class="form-control" v-model="postForm.title" placeholder="Nhập tiêu đề...">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold">Hình ảnh</label>
+              <input type="file" class="form-control mb-2" @change="handleImageUpload">
+              <img :src="postForm.image" class="img-thumbnail" style="max-height: 100px;">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-bold">Nội dung</label>
+              <textarea class="form-control" rows="5" v-model="postForm.content"></textarea>
+            </div>
+            <div class="d-grid gap-2">
+              <button type="submit" class="btn" :class="isEditing ? 'btn-warning' : 'btn-primary'">
+                {{ isEditing ? 'Lưu Cập Nhật' : 'Gửi Bài' }}
+              </button>
+              <button type="button" class="btn btn-secondary" v-if="isEditing" @click="resetForm">Hủy</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-8">
+      <div class="card shadow-sm">
+        <div class="card-header bg-white">
+          <h5 class="mb-0 text-primary">📂 Bài Viết Của Tôi</h5>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-hover table-striped mb-0 align-middle">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Tiêu đề</th>
+                <th scope="col">Ngày</th>
+                <th scope="col">Trạng thái</th> <th scope="col" class="text-center">Hành động</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="post in myPosts" :key="post.id">
+                <td>
+                  <div class="fw-bold text-truncate" style="max-width: 180px;">{{ post.title }}</div>
+                </td>
+                <td><small>{{ post.date }}</small></td>
+                
+                <td>
+                  <span v-if="post.status === 'approved'" class="badge bg-success">Đã duyệt</span>
+                  <span v-else class="badge bg-warning text-dark">Chờ duyệt</span>
+                </td>
+
+                <td class="text-center">
+                  <button class="btn btn-sm btn-outline-warning me-1" @click="editPost(post)">
+                    <i class="bi bi-pencil"></i> Sửa
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger" @click="deletePost(post.id)">
+                    <i class="bi bi-trash"></i> Xóa
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="myPosts.length === 0">
+                <td colspan="4" class="text-center py-4 text-muted">Chưa có bài viết nào.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
-<script>
-import { ref } from 'vue';
-
-export default {
-  name: 'NewPost',
-  setup() {
-    // Biến Reactive để lưu trữ dữ liệu bài viết
-    const post = ref({
-      title: '',
-      content: '',
-      imageFile: null, // Dùng để lưu trữ đối tượng File
-    });
-
-    // Xử lý sự kiện khi người dùng chọn file
-    const handleImageUpload = (event) => {
-      // Chỉ lấy file đầu tiên
-      post.value.imageFile = event.target.files[0];
-      console.log('File ảnh đã chọn:', post.value.imageFile?.name);
-    };
-
-    // Hàm xử lý khi submit form (Event Handling)
-    const submitPost = () => {
-      console.log('Dữ liệu bài viết cần gửi:', {
-        title: post.value.title,
-        content: post.value.content,
-        // Khi gửi đi, bạn sẽ cần dùng FormData để đóng gói cả text và file
-        imageName: post.value.imageFile ? post.value.imageFile.name : 'Không có ảnh',
-      });
-      
-      // TODO: Thêm logic gọi API để gửi bài viết lên Backend (sẽ cần Authentication)
-      alert(`Bài viết "${post.value.title}" đã được đăng thành công (Giả lập)!`);
-
-      // Reset form
-      post.value.title = '';
-      post.value.content = '';
-      post.value.imageFile = null;
-      // Cần reset cả trường input type="file" trong DOM (phức tạp hơn, tạm bỏ qua)
-    };
-
-    return {
-      post,
-      submitPost,
-      handleImageUpload,
-    };
-  },
-}
-</script>
-
 <style scoped>
-.card-title {
-  font-weight: 700;
-}
+.card-title { font-weight: 700; }
 </style>
