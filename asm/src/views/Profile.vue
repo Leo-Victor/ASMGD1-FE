@@ -1,112 +1,157 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
+import { useAuth } from '../stores/auth';
+
+// Lấy hàm updateUser từ store để cập nhật Header ngay lập tức
+const { userName, userRole, userAvatar, updateUser } = useAuth(); 
+
+const user = ref({
+  name: '',
+  email: '',
+  avatar: '',
+  role: ''
+});
+
+const newPassword = ref('');
+const fileInput = ref<HTMLInputElement | null>(null);
+
+// Hàm tạo avatar mặc định
+const getAvatar = (name: string) => {
+  const initial = name ? name.charAt(0).toUpperCase() : 'U';
+  return `https://ui-avatars.com/api/?name=${initial}&background=random&color=fff&rounded=true&bold=true`;
+};
+
+onMounted(() => {
+  // Lấy thông tin hiện tại từ Store
+  user.value.name = userName.value;
+  user.value.role = userRole.value;
+  
+  // Lấy email từ session cũ
+  const savedSession = localStorage.getItem('user_auth_session');
+  if (savedSession) {
+    const parsed = JSON.parse(savedSession);
+    user.value.email = parsed.email;
+    user.value.avatar = parsed.avatar || getAvatar(parsed.name);
+  }
+});
+
+const triggerFileInput = () => { fileInput.value?.click(); };
+
+const handleAvatarChange = (event: any) => {
+  const file = event.target.files[0];
+  if (file) {
+    // Kiểm tra dung lượng ảnh (Giới hạn 2MB để tránh lỗi LocalStorage)
+    if (file.size > 2 * 1024 * 1024) {
+      alert("⚠️ Ảnh quá lớn! Vui lòng chọn ảnh dưới 2MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (e.target?.result) {
+        user.value.avatar = e.target.result as string;
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+};
+
+const updateProfile = () => {
+  // 1. CẬP NHẬT HEADER NGAY LẬP TỨC
+  updateUser(user.value.name, user.value.avatar);
+
+  // 2. LƯU VÀO "DATABASE GIẢ" ĐỂ LẦN SAU LOGIN ĐƯỢC
+  const dbKey = user.value.email; // Dùng email làm key
+  const userData = {
+    ...user.value,
+    password: newPassword.value // Lưu mật khẩu mới (nếu có)
+  };
+
+  // Nếu người dùng không nhập pass mới thì giữ pass cũ (nếu có trong db) hoặc mặc định
+  const existingUser = localStorage.getItem(dbKey);
+  if (!newPassword.value && existingUser) {
+    userData.password = JSON.parse(existingUser).password;
+  } else if (!newPassword.value) {
+    userData.password = '123456'; // Mặc định nếu chưa đổi lần nào
+  }
+
+  // Lưu xuống LocalStorage (Giả lập DB update)
+  localStorage.setItem(dbKey, JSON.stringify(userData));
+
+  alert('✅ Đã cập nhật thông tin thành công!');
+  newPassword.value = ''; 
+};
+</script>
+
 <template>
-  <div class="row justify-content-center">
-    <div class="col-md-7">
-      <div class="card shadow-lg p-4 mt-4">
-        <h3 class="card-title text-center text-secondary mb-4">👤 Quản Lý Thông Tin Cá Nhân</h3>
-        
-        <div class="text-center mb-4">
-          <img 
-            :src="profile.avatarUrl || 'https://via.placeholder.com/150?text=Avatar'" 
-            class="rounded-circle mb-3" 
-            style="width: 150px; height: 150px; object-fit: cover;"
-            alt="Ảnh đại diện"
-          >
-          <div class="col-md-6 mx-auto">
-             <input type="file" class="form-control form-control-sm" @change="handleAvatarChange">
+  <div class="profile-container py-5">
+    <div class="container">
+      <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+          
+          <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
+            
+            <div class="card-header bg-primary p-5 text-center position-relative" style="background: linear-gradient(135deg, #1877f2, #00c6ff);">
+              <h3 class="text-white fw-bold mb-0">Hồ Sơ Cá Nhân</h3>
+            </div>
+
+            <div class="position-absolute start-50 translate-middle text-center" style="top: 140px;">
+              <div class="avatar-wrapper position-relative d-inline-block">
+                <img :src="user.avatar || getAvatar(user.name)" 
+                     class="rounded-circle border border-4 border-white shadow bg-white object-fit-cover" 
+                     width="130" height="130">
+                
+                <button class="btn btn-light rounded-circle shadow-sm position-absolute bottom-0 end-0 border" 
+                        style="width: 35px; height: 35px; padding: 0;" @click="triggerFileInput">
+                  <i class="bi bi-camera-fill text-dark"></i>
+                </button>
+                <input type="file" ref="fileInput" class="d-none" accept="image/*" @change="handleAvatarChange">
+              </div>
+            </div>
+
+            <div class="card-body pt-5 mt-4 px-4 px-md-5">
+              <div class="text-center mb-4">
+                <h4 class="fw-bold text-dark mt-2">{{ user.name }}</h4>
+                <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary px-3 py-1 rounded-pill">
+                  {{ user.role === 'admin' ? 'Quản Trị Viên' : 'Thành Viên' }}
+                </span>
+              </div>
+
+              <form @submit.prevent="updateProfile">
+                <div class="mb-3">
+                  <label class="form-label fw-bold text-muted small">Tên hiển thị</label>
+                  <input type="text" class="form-control bg-light" v-model="user.name" required>
+                </div>
+
+                <div class="mb-3">
+                  <label class="form-label fw-bold text-muted small">Email (Không thể đổi)</label>
+                  <input type="email" class="form-control bg-light text-muted" v-model="user.email" disabled>
+                </div>
+
+                <hr class="my-4 opacity-10">
+
+                <div class="mb-4">
+                  <label class="form-label fw-bold text-muted small">Đổi mật khẩu mới</label>
+                  <input type="password" class="form-control bg-light" v-model="newPassword" placeholder="Nhập mật khẩu mới...">
+                </div>
+
+                <div class="d-grid mb-3">
+                  <button type="submit" class="btn btn-primary rounded-pill py-2 fw-bold shadow-sm custom-btn">
+                    <i class="bi bi-check-circle-fill me-2"></i> Lưu Thay Đổi
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
+
         </div>
-
-        <form @submit.prevent="updateProfile">
-          
-          <div class="mb-3">
-            <label for="name" class="form-label">Tên người dùng</label>
-            <input 
-              type="text" 
-              class="form-control" 
-              id="name" 
-              v-model="profile.name"
-              required
-            >
-          </div>
-
-          <div class="mb-3">
-            <label for="email" class="form-label">Email</label>
-            <input 
-              type="email" 
-              class="form-control bg-light" 
-              id="email" 
-              v-model="profile.email"
-              readonly 
-            >
-          </div>
-
-          <div class="mb-4">
-            <label for="newPassword" class="form-label">Mật khẩu mới (Để trống nếu không đổi)</label>
-            <input 
-              type="password" 
-              class="form-control" 
-              id="newPassword" 
-              v-model="profile.newPassword"
-              placeholder="Nhập mật khẩu mới"
-            >
-          </div>
-
-          <button type="submit" class="btn btn-secondary w-100">Cập Nhật Thông Tin</button>
-          
-        </form>
       </div>
     </div>
   </div>
 </template>
 
-<script>
-import { ref } from 'vue';
-
-export default {
-  name: 'Profile',
-  setup() {
-    // ⭐ YÊU CẦU Y2.4: Data Binding cho thông tin cá nhân ⭐
-    const profile = ref({
-      name: 'Nguyễn Văn A',
-      email: 'a.nguyen@fpt.edu.vn',
-      avatarUrl: '', // URL ảnh hiện tại
-      newPassword: '',
-      newAvatarFile: null,
-    });
-
-    // Xử lý khi chọn ảnh đại diện mới
-    const handleAvatarChange = (event) => {
-      const file = event.target.files[0];
-      if (file) {
-        profile.value.newAvatarFile = file;
-        console.log('Đã chọn file ảnh mới:', file.name);
-        // Tùy chọn: Hiển thị ảnh preview ngay lập tức
-        profile.value.avatarUrl = URL.createObjectURL(file);
-      }
-    };
-
-    // Hàm xử lý cập nhật thông tin (Event Handling)
-    const updateProfile = () => {
-      console.log('Dữ liệu cập nhật:', profile.value);
-
-      // TODO: Thêm logic gọi API để gửi dữ liệu cập nhật (Authentication)
-      alert(`Thông tin của ${profile.value.name} đã được cập nhật thành công (Giả lập)!`);
-
-      // Reset mật khẩu mới sau khi cập nhật
-      profile.value.newPassword = '';
-    };
-
-    return {
-      profile,
-      updateProfile,
-      handleAvatarChange,
-    };
-  },
-}
-</script>
-
 <style scoped>
-.card-title {
-  font-weight: 700;
-}
+.profile-container { background-color: #f0f2f5; min-height: calc(100vh - 60px); }
+.custom-btn { background: linear-gradient(135deg, #1877f2, #00c6ff); border: none; transition: all 0.3s; }
+.custom-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(24, 119, 242, 0.4) !important; }
 </style>

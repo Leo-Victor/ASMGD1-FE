@@ -2,40 +2,77 @@
 
 import { ref, computed } from 'vue';
 
-// Biến reactive lưu trữ trạng thái đăng nhập và thông tin người dùng
+// Khai báo key để lưu session đăng nhập hiện tại
+const AUTH_KEY = 'user_auth_session';
+
+// --- STATE ---
 const isAuthenticated = ref(false);
 const user = ref({ 
   name: 'Guest', 
   email: '', 
-  role: 'user' // ⭐ THÊM MẶC ĐỊNH LÀ USER ⭐
+  role: 'user',
+  avatar: '' // ⭐ Thêm trường avatar
 });
 
-// Hàm login nhận thêm tham số Role (mặc định là 'user' nếu không truyền)
-const login = (email: string, name: string, role: string = 'user') => {
+// --- 1. KHỞI TẠO (Chạy ngay khi app load) ---
+const initAuth = () => {
+  const saved = localStorage.getItem(AUTH_KEY);
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    isAuthenticated.value = true;
+    user.value = parsed;
+  }
+};
+initAuth(); // Gọi hàm khởi tạo
+
+// --- 2. HÀM ĐĂNG NHẬP ---
+// Nhận vào object userData đầy đủ (name, email, role, avatar...)
+const login = (userData: any) => {
   isAuthenticated.value = true;
-  user.value.email = email;
-  user.value.name = name;
-  user.value.role = role; // ⭐ LƯU ROLE ⭐
-  console.log(`Đăng nhập: ${name} - Quyền: ${role}`);
+  user.value = userData;
+  
+  // Lưu session
+  localStorage.setItem(AUTH_KEY, JSON.stringify(user.value));
+  
+  console.log(`Đăng nhập: ${user.value.name}`);
 };
 
+// --- 3. HÀM ĐĂNG XUẤT ---
 const logout = () => {
   isAuthenticated.value = false;
-  user.value.email = '';
-  user.value.name = 'Guest';
   
-  // ⭐ SỬA LỖI: Reset quyền về 'user' khi đăng xuất ⭐
-  user.value.role = 'user'; 
+  // Reset về mặc định
+  user.value = { 
+    name: 'Guest', 
+    email: '', 
+    role: 'user',
+    avatar: ''
+  };
+
+  // Xóa session
+  localStorage.removeItem(AUTH_KEY);
+  console.log('Đã đăng xuất.');
+};
+
+// --- 4. HÀM CẬP NHẬT THÔNG TIN (Dùng cho trang Profile) ---
+const updateUser = (newName: string, newAvatar: string) => {
+  user.value.name = newName;
+  if (newAvatar) {
+    user.value.avatar = newAvatar;
+  }
   
-  console.log('Người dùng đã đăng xuất.');
+  // Cập nhật lại session ngay lập tức để Header hiển thị đúng
+  localStorage.setItem(AUTH_KEY, JSON.stringify(user.value));
 };
 
 export function useAuth() {
   return {
     isAuthenticated: computed(() => isAuthenticated.value),
     userName: computed(() => user.value.name),
-    userRole: computed(() => user.value.role), // ⭐ XUẤT ROLE ĐỂ DÙNG ⭐
+    userRole: computed(() => user.value.role),
+    userAvatar: computed(() => user.value.avatar), // ⭐ Export thêm avatar để Header dùng
     login,
     logout,
+    updateUser // ⭐ Export hàm này để Profile dùng
   };
 }

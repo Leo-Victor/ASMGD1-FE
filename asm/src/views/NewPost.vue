@@ -30,9 +30,30 @@ const myPosts = computed(() => {
   return posts.value.filter(p => p.author === userName.value);
 });
 
+// const handleImageUpload = (event: any) => {
+//   const file = event.target.files[0];
+//   if (file) postForm.value.image = URL.createObjectURL(file);
+// };
+
+// ⭐ HÀM XỬ LÝ ẢNH MỚI (Dùng FileReader) ⭐
 const handleImageUpload = (event: any) => {
   const file = event.target.files[0];
-  if (file) postForm.value.image = URL.createObjectURL(file);
+  
+  if (file) {
+    const reader = new FileReader();
+    
+    // Khi đọc file xong, nó sẽ chạy hàm này
+    reader.onload = (e) => {
+      // e.target?.result chính là chuỗi Base64 của ảnh
+      // Nó trông như này: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg..."
+      if (e.target?.result) {
+        postForm.value.image = e.target.result as string;
+      }
+    };
+    
+    // Bắt đầu đọc file dưới dạng URL Data (Base64)
+    reader.readAsDataURL(file);
+  }
 };
 
 // --- XỬ LÝ ĐĂNG BÀI / CẬP NHẬT ---

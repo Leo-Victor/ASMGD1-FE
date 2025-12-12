@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { useAuth } from '../stores/auth'; // Import store để đăng nhập ngay sau khi đăng ký
+// Không cần import useAuth nữa vì chúng ta không tự động đăng nhập
 
 const router = useRouter();
-const { login } = useAuth(); // Lấy hàm login từ store
 
 // Thêm thuộc tính 'role' vào đối tượng user, mặc định là 'user'
 const user = ref({
@@ -15,17 +14,16 @@ const user = ref({
 });
 
 const handleRegister = () => {
-  // Giả lập đăng ký thành công
+  // Giả lập đăng ký (console log để kiểm tra thông tin)
   console.log('Đăng ký với thông tin:', user.value);
 
-  // ⭐ GỌI HÀM LOGIN ĐỂ ĐĂNG NHẬP LUÔN VỚI ROLE ĐÃ CHỌN ⭐
-  // login(email, name, role)
-  login(user.value.email, user.value.name, user.value.role);
-
-  alert(`Đăng ký thành công! Chào mừng ${user.value.role === 'admin' ? 'Quản Trị Viên' : 'Thành viên'} ${user.value.name}`);
+  // --- THAY ĐỔI Ở ĐÂY ---
   
-  // Chuyển hướng về trang chủ
-  router.push({ name: 'Home' });
+  // 1. Thông báo đăng ký thành công
+  alert('Đăng ký thành công! Vui lòng đăng nhập để tiếp tục.');
+  
+  // 2. Chuyển hướng người dùng về trang Đăng Nhập
+  router.push({ name: 'Login' });
 };
 </script>
 

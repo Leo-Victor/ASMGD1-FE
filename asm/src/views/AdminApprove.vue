@@ -3,20 +3,27 @@ import { ref, onMounted, computed } from 'vue';
 import { useAuth } from '../stores/auth';
 
 const posts = ref<any[]>([]);
-const selectedPost = ref<any>(null); // Để hiện Modal
+const selectedPost = ref<any>(null); 
 
-// Load dữ liệu
 onMounted(() => {
   const saved = localStorage.getItem('posts');
   if (saved) posts.value = JSON.parse(saved);
 });
 
-// Chỉ lấy bài Pending
 const pendingPosts = computed(() => {
   return posts.value.filter(p => p.status === 'pending');
 });
 
-// Xử lý duyệt/xóa
+const openPreview = (post: any) => {
+  selectedPost.value = post;
+  document.body.style.overflow = 'hidden'; // Khóa cuộn nền
+}
+
+const closePreview = () => {
+  selectedPost.value = null;
+  document.body.style.overflow = 'auto'; // Mở lại cuộn nền
+}
+
 const processPost = (id: number, action: 'approve' | 'reject') => {
   const index = posts.value.findIndex(p => p.id === id);
   if (index !== -1) {
@@ -29,7 +36,7 @@ const processPost = (id: number, action: 'approve' | 'reject') => {
       } else return;
     }
     localStorage.setItem('posts', JSON.stringify(posts.value));
-    selectedPost.value = null; // Đóng modal nếu đang mở
+    closePreview();
   }
 };
 </script>
@@ -68,7 +75,7 @@ const processPost = (id: number, action: 'approve' | 'reject') => {
                     <div class="fw-bold">{{ post.title }}</div>
                     <small class="text-muted">{{ post.date }}</small>
                     <div class="mt-1">
-                      <button class="btn btn-sm btn-link p-0 text-decoration-none" @click="selectedPost = post">
+                      <button class="btn btn-sm btn-link p-0 text-decoration-none fw-bold" @click="openPreview(post)">
                         👁️ Xem nội dung chi tiết
                       </button>
                     </div>
@@ -88,20 +95,25 @@ const processPost = (id: number, action: 'approve' | 'reject') => {
       </div>
     </div>
 
-    <div v-if="selectedPost" class="modal-overlay" @click.self="selectedPost = null">
-      <div class="modal-dialog modal-lg bg-white rounded shadow p-4">
-        <div class="d-flex justify-content-between border-bottom pb-2 mb-3">
-          <h4>{{ selectedPost.title }}</h4>
-          <button class="btn-close" @click="selectedPost = null"></button>
+    <div v-if="selectedPost" class="modal-backdrop-custom" @click.self="closePreview">
+      <div class="modal-content-custom animate-pop">
+        
+        <div class="modal-header-custom bg-light border-bottom">
+          <h5 class="text-primary m-0">{{ selectedPost.title }}</h5>
+          <button type="button" class="btn-close" @click="closePreview"></button>
         </div>
-        <div style="max-height: 60vh; overflow-y: auto;">
-          <img :src="selectedPost.image" class="w-100 rounded mb-3">
-          <p style="white-space: pre-wrap;">{{ selectedPost.content }}</p>
+        
+        <div class="modal-body-custom">
+           <img :src="selectedPost.image" class="w-100 rounded mb-3 shadow-sm">
+           <p class="content-text">{{ selectedPost.content }}</p>
         </div>
-        <div class="d-flex justify-content-end gap-2 mt-3 pt-3 border-top">
-          <button class="btn btn-secondary" @click="selectedPost = null">Đóng</button>
+
+        <div class="modal-footer-custom bg-light border-top">
+          <button class="btn btn-secondary" @click="closePreview">Đóng</button>
+          <button class="btn btn-danger" @click="processPost(selectedPost.id, 'reject')">Từ chối</button>
           <button class="btn btn-success" @click="processPost(selectedPost.id, 'approve')">✅ Duyệt ngay</button>
         </div>
+
       </div>
     </div>
 
@@ -109,9 +121,31 @@ const processPost = (id: number, action: 'approve' | 'reject') => {
 </template>
 
 <style scoped>
-.modal-overlay {
+/* COPY NGUYÊN CSS TỪ FILE HOME QUA ĐÂY */
+.modal-backdrop-custom {
   position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1050;
+  background: rgba(0,0,0,0.6); z-index: 1050;
+  display: flex; justify-content: center; align-items: center;
 }
-.modal-dialog { width: 90%; max-width: 800px; }
+
+.modal-content-custom {
+  background: white; width: 90%; max-width: 800px;
+  height: 90vh; /* Cố định chiều cao */
+  border-radius: 8px;
+  display: flex; flex-direction: column; /* Chia bố cục dọc */
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+
+.modal-header-custom { padding: 15px; display: flex; justify-content: space-between; align-items: center; }
+
+.modal-body-custom {
+  flex: 1; /* Chiếm hết chỗ trống */
+  padding: 20px;
+  overflow-y: auto; /* ⭐ CUỘN Ở ĐÂY ⭐ */
+}
+
+.modal-footer-custom { padding: 15px; display: flex; justify-content: flex-end; gap: 10px; }
+.content-text { white-space: pre-wrap; font-size: 1.1rem; line-height: 1.6; }
+.animate-pop { animation: popIn 0.3s ease; }
+@keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 </style>

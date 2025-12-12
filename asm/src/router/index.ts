@@ -47,6 +47,12 @@ const routes: Array<RouteRecordRaw> = [
     name: 'PostDetail',
     component: PostDetailView
   },
+  {
+    path: '/about',
+    name: 'about',
+    // Code này giúp trang tải nhẹ hơn (Lazy load)
+    component: () => import('../views/AboutView.vue') 
+  },
   
   // ⭐ MỚI: ROUTE DÀNH RIÊNG CHO ADMIN ⭐
   {
