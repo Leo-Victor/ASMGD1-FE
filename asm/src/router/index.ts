@@ -1,7 +1,6 @@
-// File: src/router/index.ts
-
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { useAuth } from '../stores/auth'
 
 // 1. IMPORT CÁC VIEW COMPONENT
@@ -11,7 +10,7 @@ import RegisterView from '../views/Register.vue'
 import NewPostView from '../views/NewPost.vue'
 import ProfileView from '../views/Profile.vue'
 import PostDetailView from '../views/PostDetail.vue'
-// ⭐ MỚI: Import trang duyệt bài ⭐
+import ChatView from '../views/ChatView.vue'
 import AdminApproveView from '../views/AdminApprove.vue'
 
 const routes: Array<RouteRecordRaw> = [
@@ -48,19 +47,30 @@ const routes: Array<RouteRecordRaw> = [
     component: PostDetailView
   },
   {
+    path: '/chat',
+    name: 'Chat',
+    component: ChatView,
+    meta: { requiresAuth: true }
+  },
+  {
     path: '/about',
-    name: 'about',
-    // Code này giúp trang tải nhẹ hơn (Lazy load)
+    name: 'About',
     component: () => import('../views/AboutView.vue') 
   },
   
-  // ⭐ MỚI: ROUTE DÀNH RIÊNG CHO ADMIN ⭐
+  // ⭐ ROUTE ADMIN: Đổi thành /admin/... để khớp với logic App.vue ⭐
   {
-    path: '/admin-approve',
+    path: '/admin/approve',
     name: 'AdminApprove',
     component: AdminApproveView,
-    // requiresAdmin: true -> Đánh dấu chỉ Admin mới vào được
     meta: { requiresAuth: true, requiresAdmin: true } 
+  },
+  // Bạn có thể thêm trang Dashboard Admin sau này
+  {
+    path: "/admin-approve", // Bạn có thể đặt tên path tùy ý
+    name: "AdminApprove",
+    component: () => import("../views/AdminApprove.vue"), // Sử dụng file view hiện tại của bạn
+    meta: { requiresAuth: true, requiresAdmin: true }
   },
 
   // Route bắt lỗi 404 (Luôn để cuối cùng)
@@ -68,41 +78,36 @@ const routes: Array<RouteRecordRaw> = [
     path: '/:pathMatch(.*)*', 
     name: 'NotFound', 
     redirect: '/' 
-  },
+  }
 ]
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.VITE_BASE_URL),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes
 })
 
-// ⭐ LOGIC BẢO VỆ ROUTE (CẬP NHẬT PHÂN QUYỀN) ⭐
+// ⭐ LOGIC BẢO VỆ ROUTE (FIX LỖI PHÂN QUYỀN) ⭐
+// ⭐ LOGIC BẢO VỆ ROUTE (BẢN FIX LỖI TypeScript) ⭐
 router.beforeEach((to, from, next) => {
-  // Lấy cả trạng thái đăng nhập VÀ quyền hạn (role)
-  const { isAuthenticated, userRole } = useAuth(); 
-
-  // 1. Kiểm tra Đăng nhập chung
-  if (to.meta.requiresAuth && !isAuthenticated.value) {
-    console.log('Chưa đăng nhập -> Chuyển về Login');
-    next({ name: 'Login' });
-  }
+  const authStore = useAuth();
   
-  // 2. ⭐ MỚI: Kiểm tra quyền ADMIN ⭐
-  // Nếu route yêu cầu Admin MÀ userRole không phải là 'admin'
-  else if (to.meta.requiresAdmin && userRole.value !== 'admin') {
+  // Lấy giá trị từ ComputedRef phải có .value (Sửa lỗi image_ea97cc.png)
+  const isAuthenticated = authStore.isAuthenticated.value;
+  const user = authStore.user.value;
+  const userRole = user?.role || 'user';
+
+  // 1. Kiểm tra quyền ADMIN (Dùng trực tiếp biến userRole vừa lấy)
+  if (to.meta.requiresAdmin && userRole !== 'admin') {
     alert('⛔ Bạn không có quyền truy cập trang Quản Trị!');
-    next({ name: 'Home' }); // Đá về trang chủ
+    return next({ name: 'Home' });
   }
 
-  // 3. Chặn người đã đăng nhập quay lại trang Login/Register
-  else if ((to.name === 'Login' || to.name === 'Register') && isAuthenticated.value) {
-    next({ name: 'Home' });
+  // 2. Kiểm tra yêu cầu đăng nhập chung
+  if (to.meta.requiresAuth && !isAuthenticated) {
+    return next({ name: 'Login' });
   }
-  
-  // 4. Cho phép đi tiếp
-  else {
-    next();
-  }
+
+  next();
 });
 
 export default router

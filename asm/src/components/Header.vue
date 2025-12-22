@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { useAuth } from '../stores/auth';
 import { useRouter } from 'vue-router';
+import { storeToRefs } from 'pinia'; // Nếu authStore là Pinia chuẩn
 
-// ⭐ Lấy thêm userRole để kiểm tra quyền Admin ⭐
-const { isAuthenticated, userName, userRole, logout } = useAuth();
+const authStore = useAuth();
+// Sử dụng Destructuring trực tiếp từ authStore để đảm bảo tính Reactive
+const { isAuthenticated, userName, userRole } = authStore;
 const router = useRouter();
+
+const emit = defineEmits(['toggle-messenger']);
 
 const getAvatar = (name: string) => {
   const initial = name ? name.charAt(0).toUpperCase() : 'U';
@@ -12,8 +16,12 @@ const getAvatar = (name: string) => {
 };
 
 const handleLogout = () => {
-  logout();
+  authStore.logout();
   router.push({ name: 'Login' });
+};
+
+const toggleMessenger = () => {
+  emit('toggle-messenger');
 };
 </script>
 
@@ -43,7 +51,7 @@ const handleLogout = () => {
           </li>
 
           <li class="nav-item h-100 flex-grow-1 flex-lg-grow-0 text-center" v-if="isAuthenticated && userRole === 'admin'">
-            <router-link class="nav-link h-100 d-flex align-items-center justify-content-center px-lg-5 position-relative" to="/admin-approve" active-class="active-tab" title="Duyệt bài">
+            <router-link class="nav-link h-100 d-flex align-items-center justify-content-center px-lg-5 position-relative" to="/admin/dashboard" active-class="active-tab" title="Duyệt bài">
               <i class="bi bi-shield-check fs-4 icon-default"></i>
               <div class="active-bar"></div>
             </router-link>
@@ -69,6 +77,13 @@ const handleLogout = () => {
       <div class="col-3 col-lg-3 d-flex justify-content-end align-items-center gap-2">
         
         <template v-if="isAuthenticated">
+          <div class="icon-btn rounded-circle me-1 position-relative" @click="toggleMessenger" title="Đoạn chat">
+            <i class="bi bi-chat-dots-fill fs-5 text-dark"></i>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-light" style="font-size: 10px; padding: 3px 6px;">
+              5
+            </span>
+          </div>
+
           <div class="d-none d-md-flex align-items-center bg-light rounded-pill px-2 py-1 fw-bold small me-1 cursor-pointer border">
              <img :src="getAvatar(userName)" class="rounded-circle me-2" width="28" height="28">
              <span class="me-1 text-dark">{{ userName }}</span>
@@ -107,6 +122,7 @@ const handleLogout = () => {
   width: 40px; height: 40px;
   display: flex; align-items: center; justify-content: center;
   border: none; background-color: #f0f2f5; transition: 0.2s; flex-shrink: 0;
+  cursor: pointer;
 }
 .icon-btn:hover { background-color: #e4e6eb; }
 

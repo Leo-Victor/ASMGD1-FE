@@ -1,78 +1,76 @@
-// File: src/stores/auth.ts
-
 import { ref, computed } from 'vue';
 
-// Khai báo key để lưu session đăng nhập hiện tại
 const AUTH_KEY = 'user_auth_session';
+
+interface User {
+  name: string;
+  email: string;
+  role: string;
+  avatar: string;
+  id?: string;    // Thêm id (dấu ? nghĩa là có thể có hoặc không)
+  color?: string; // Thêm color
+}
 
 // --- STATE ---
 const isAuthenticated = ref(false);
-const user = ref({ 
-  name: 'Guest', 
+const user = ref<User>({ 
+  name: '', 
   email: '', 
-  role: 'user',
-  avatar: '' // ⭐ Thêm trường avatar
+  role: '',
+  avatar: '' 
 });
 
-// --- 1. KHỞI TẠO (Chạy ngay khi app load) ---
+// --- 1. KHỞI TẠO ---
 const initAuth = () => {
   const saved = localStorage.getItem(AUTH_KEY);
   if (saved) {
-    const parsed = JSON.parse(saved);
-    isAuthenticated.value = true;
-    user.value = parsed;
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.name) {
+        isAuthenticated.value = true;
+        user.value = parsed;
+      }
+    } catch (e) {
+      localStorage.removeItem(AUTH_KEY);
+    }
   }
 };
-initAuth(); // Gọi hàm khởi tạo
+
+initAuth();
 
 // --- 2. HÀM ĐĂNG NHẬP ---
-// Nhận vào object userData đầy đủ (name, email, role, avatar...)
-const login = (userData: any) => {
+const login = (userData: User) => {
   isAuthenticated.value = true;
   user.value = userData;
-  
-  // Lưu session
-  localStorage.setItem(AUTH_KEY, JSON.stringify(user.value));
-  
-  console.log(`Đăng nhập: ${user.value.name}`);
+  localStorage.setItem(AUTH_KEY, JSON.stringify(userData));
 };
 
 // --- 3. HÀM ĐĂNG XUẤT ---
 const logout = () => {
   isAuthenticated.value = false;
-  
-  // Reset về mặc định
-  user.value = { 
-    name: 'Guest', 
-    email: '', 
-    role: 'user',
-    avatar: ''
-  };
-
-  // Xóa session
+  user.value = { name: '', email: '', role: '', avatar: '' };
   localStorage.removeItem(AUTH_KEY);
-  console.log('Đã đăng xuất.');
 };
 
-// --- 4. HÀM CẬP NHẬT THÔNG TIN (Dùng cho trang Profile) ---
+// --- 4. CẬP NHẬT PROFILE ---
 const updateUser = (newName: string, newAvatar: string) => {
+  if (!isAuthenticated.value) return;
   user.value.name = newName;
-  if (newAvatar) {
-    user.value.avatar = newAvatar;
-  }
-  
-  // Cập nhật lại session ngay lập tức để Header hiển thị đúng
+  user.value.avatar = newAvatar;
   localStorage.setItem(AUTH_KEY, JSON.stringify(user.value));
 };
 
+// --- EXPORT ---
 export function useAuth() {
   return {
     isAuthenticated: computed(() => isAuthenticated.value),
+    user: computed(() => user.value),
     userName: computed(() => user.value.name),
-    userRole: computed(() => user.value.role),
-    userAvatar: computed(() => user.value.avatar), // ⭐ Export thêm avatar để Header dùng
+    // ⭐ Dòng này cực kỳ quan trọng để Header.vue không bị lỗi:
+    userRole: computed(() => user.value.role), 
+    userAvatar: computed(() => user.value.avatar),
     login,
     logout,
-    updateUser // ⭐ Export hàm này để Profile dùng
+    updateUser
   };
 }
